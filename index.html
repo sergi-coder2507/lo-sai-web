@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LO SAI? - Quiz Jeopardy 5x5</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter e Oswald per lo stile TV Show -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Configurazione base e font */
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #0f296b 0%, #061238 60%, #03091f 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-tv {
+      font-family: 'Oswald', sans-serif;
+      letter-spacing: 0.04em;
+    }
+
+    /* Effetto ombra e rilievo per il tabellone TV */
+    .jeopardy-cell {
+      background: linear-gradient(145deg, #0b2678 0%, #071952 100%);
+      border: 2px solid rgba(251, 191, 36, 0.25);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .jeopardy-cell:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02);
+      border-color: rgba(251, 191, 36, 0.9);
+      box-shadow: 0 10px 24px rgba(251, 191, 36, 0.2), 0 6px 16px rgba(0, 0, 0, 0.6);
+    }
+
+    .jeopardy-cell:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .jeopardy-cell-used {
+      background: rgba(6, 18, 56, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.06);
+      box-shadow: none;
+      cursor: default;
+    }
+
+    .category-header {
+      background: linear-gradient(180deg, #102f8a 0%, #091d5c 100%);
+      border: 2px solid rgba(251, 191, 36, 0.4);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Animazione di entrata modale */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.94) translateY(12px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop-in {
+      animation: popIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Animazione pulsante timer negli ultimi 5 secondi */
+    @keyframes pulseUrgent {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.78; transform: scale(1.03); }
+    }
+    .timer-urgent {
+      animation: pulseUrgent 0.6s infinite ease-in-out;
+    }
+
+    /* Testo oro in stile show */
+    .text-gold {
+      color: #fbbf24;
+      text-shadow: 0 2px 10px rgba(251, 191, 36, 0.35);
+    }
+
+    /* Personalizzazione scrollbar per dispositivi piccoli */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #061238;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e3a8a;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen selection:bg-amber-400 selection:text-slate-950">
+
+  <!-- Contenitore Principale -->
+  <div id="app" class="flex-1 flex flex-col w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+
+    <!-- HEADER GLOBALE (visibile in tutte le schermate) -->
+    <header class="flex items-center justify-between gap-4 mb-4 sm:mb-6">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="confirmReturnHome()">
+        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20 border border-amber-200/50">
+          <span class="font-tv text-slate-950 text-xl sm:text-2xl font-bold leading-none">?</span>
+        </div>
+        <div>
+          <h1 class="font-tv text-2xl sm:text-3xl font-bold tracking-wider text-gold leading-none">LO SAI?</h1>
+          <p class="text-[11px] sm:text-xs text-blue-200/80 font-medium uppercase tracking-widest mt-0.5">Sfida Quiz 5×5</p>
+        </div>
+      </div>
+
+      <!-- Pulsanti rapidi visibili solo durante la partita -->
+      <div id="header-game-actions" class="hidden items-center gap-2">
+        <button onclick="endGameNow()" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-blue-900/70 hover:bg-blue-800 text-blue-100 border border-blue-700/60 transition cursor-pointer">
+          Classifica
+        </button>
+        <button onclick="confirmReturnHome()" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/40 transition cursor-pointer">
+          Nuova
+        </button>
+      </div>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- 1. SCHERMATA DI CONFIGURAZIONE (SETUP)                    -->
+    <!-- ========================================================= -->
+    <section id="screen-setup" class="flex-1 flex items-center justify-center py-2">
+      <div class="w-full max-w-2xl bg-slate-950/60 backdrop-blur-md border border-amber-400/25 rounded-3xl p-5 sm:p-8 shadow-2xl animate-pop-in">
+        <div class="text-center mb-6 sm:mb-8">
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-widest bg-amber-400/15 text-amber-300 border border-amber-400/30 mb-3">
+            Edizione Web
+          </span>
+          <h2 class="font-tv text-3xl sm:text-4xl font-bold text-white tracking-wide">Configura la Partita</h2>
+          <p class="text-sm text-blue-200/80 mt-2 max-w-md mx-auto">
+            Scegli i giocatori, il timer opzionale e il tema del tabellone. Attenzione: le risposte sbagliate tolgono punti!
+          </p>
+        </div>
+
+        <div class="space-y-5 sm:space-y-6">
+          <!-- Tema Personalizzato -->
+          <div class="bg-blue-950/50 border border-blue-800/60 rounded-2xl p-4 sm:p-5">
+            <label for="input-theme" class="block text-sm font-semibold text-amber-300 mb-2">
+              Tema del tabellone (opzionale)
+            </label>
+            <input
+              id="input-theme"
+              type="text"
+              placeholder="Es. Cinema, Calcio, Scienza, Anni '90 (lascia vuoto per Cultura Generale)"
+              class="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-blue-700/70 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/25 outline-none text-sm text-white placeholder-blue-300/40 transition"
+            />
+          </div>
+
+          <!-- Modalità Giocatori -->
+          <div class="bg-blue-950/50 border border-blue-800/60 rounded-2xl p-4 sm:p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+              <div>
+                <h3 class="text-sm font-semibold text-amber-300">Modalità di gioco</h3>
+                <p class="text-xs text-blue-200/70">Gioca da solo o sfida amici sullo stesso schermo.</p>
+              </div>
+              <div class="inline-flex bg-slate-950/80 p-1 rounded-xl border border-blue-800/80">
+                <button type="button" id="btn-mode-solo" onclick="setPlayerCount(1)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-amber-400 text-slate-950">
+                  1G
+                </button>
+                <button type="button" id="btn-mode-2" onclick="setPlayerCount(2)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-blue-200 hover:text-white">
+                  2G
+                </button>
+                <button type="button" id="btn-mode-3" onclick="setPlayerCount(3)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-blue-200 hover:text-white">
+                  3G
+                </button>
+                <button type="button" id="btn-mode-4" onclick="setPlayerCount(4)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-blue-200 hover:text-white">
+                  4G
+                </button>
+              </div>
+            </div>
+
+            <!-- Input nomi giocatori dinamici -->
+            <div id="players-inputs" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3"></div>
+          </div>
+
+          <!-- Impostazioni Timer & Penalità -->
+          <div class="bg-blue-950/50 border border-blue-800/60 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <h3 class="text-sm font-semibold text-amber-300">Timer per rispondere</h3>
+                <p class="text-xs text-blue-200/70">Se il tempo scade, perdi il valore della casella.</p>
+              </div>
+              <button
+                type="button"
+                id="toggle-timer"
+                role="switch"
+                aria-checked="true"
+                onclick="toggleTimerSetting()"
+                class="relative inline-flex h-7 w-13 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-amber-400 transition-colors duration-200 focus:outline-none"
+                style="width: 52px;"
+              >
+                <span id="toggle-timer-knob" class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-slate-950 shadow transition duration-200 translate-x-6"></span>
+              </button>
+            </div>
+
+            <!-- Selettore durata timer -->
+            <div id="timer-duration-container" class="pt-2 border-t border-blue-800/60">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium text-blue-200">Durata del countdown:</span>
+                <span id="timer-duration-label" class="text-xs font-bold text-amber-300">20 secondi</span>
+              </div>
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-2" id="timer-preset-buttons">
+                <button type="button" data-sec="10" onclick="selectTimerDuration(10)" class="timer-btn py-2 rounded-xl text-xs font-bold border border-blue-700/70 bg-slate-950/70 text-blue-100 hover:border-amber-400 transition cursor-pointer">10s</button>
+                <button type="button" data-sec="15" onclick="selectTimerDuration(15)" class="timer-btn py-2 rounded-xl text-xs font-bold border border-blue-700/70 bg-slate-950/70 text-blue-100 hover:border-amber-400 transition cursor-pointer">15s</button>
+                <button type="button" data-sec="20" onclick="selectTimerDuration(20)" class="timer-btn py-2 rounded-xl text-xs font-bold border border-amber-400 bg-amber-400 text-slate-950 transition cursor-pointer">20s</button>
+                <button type="button" data-sec="30" onclick="selectTimerDuration(30)" class="timer-btn py-2 rounded-xl text-xs font-bold border border-blue-700/70 bg-slate-950/70 text-blue-100 hover:border-amber-400 transition cursor-pointer">30s</button>
+                <button type="button" data-sec="45" onclick="selectTimerDuration(45)" class="timer-btn py-2 rounded-xl text-xs font-bold border border-blue-700/70 bg-slate-950/70 text-blue-100 hover:border-amber-400 transition cursor-pointer">45s</button>
+                <button type="button" data-sec="60" onclick="selectTimerDuration(60)" class="timer-btn py-2 rounded-xl text-xs font-bold border border-blue-700/70 bg-slate-950/70 text-blue-100 hover:border-amber-400 transition cursor-pointer">60s</button>
+              </div>
+            </div>
+
+            <!-- Nota Penalità -->
+            <div class="flex items-start gap-2.5 text-xs text-rose-200/90 bg-rose-950/40 border border-rose-500/30 rounded-xl p-3">
+              <svg class="w-4 h-4 shrink-0 text-rose-400 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>
+              </svg>
+              <span><strong>Regola Penalità:</strong> Risposta corretta <span class="text-emerald-300 font-semibold">+valore</span> · Risposta errata o tempo scaduto <span class="text-rose-300 font-semibold">-valore</span>.</span>
+            </div>
+          </div>
+
+          <!-- Pulsante Avvio -->
+          <button
+            id="btn-start-game"
+            onclick="startGame()"
+            class="w-full py-4 rounded-2xl font-tv text-xl sm:text-2xl font-bold uppercase tracking-wider text-slate-950 bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 hover:from-amber-200 hover:to-amber-400 shadow-xl shadow-amber-500/20 border border-amber-200/60 transition transform active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+          >
+            <span id="btn-start-text">Inizia la Partita</span>
+          </button>
+          <p id="setup-status-note" class="text-center text-xs text-blue-200/60">
+            Le domande vengono generate con Gemini AI se disponibile, altrimenti con il nostro mazzo locale di cultura generale.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 2. SCHERMATA DI CARICAMENTO                               -->
+    <!-- ========================================================= -->
+    <section id="screen-loading" class="hidden flex-1 flex-col items-center justify-center py-16 text-center">
+      <div class="w-16 h-16 rounded-full border-4 border-amber-400/20 border-t-amber-400 animate-spin mb-6"></div>
+      <h2 class="font-tv text-3xl text-gold tracking-wide mb-2">Preparazione del Tabellone...</h2>
+      <p id="loading-subtitle" class="text-sm text-blue-200/80 max-w-sm">
+        Stiamo creando 5 categorie e 25 domande su misura per la tua sfida.
+      </p>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 3. SCHERMATA DI GIOCO (TABELLONE 5x5)                     -->
+    <!-- ========================================================= -->
+    <section id="screen-board" class="hidden flex-1 flex-col gap-4">
+
+      <!-- Barra Punteggi Giocatori -->
+      <div id="scoreboard" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3"></div>
+
+      <!-- Indicatore progresso domande -->
+      <div class="flex items-center justify-between text-xs text-blue-200/80 px-1">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="board-theme-badge" class="font-medium">Tema: Cultura Generale</span>
+        </div>
+        <div>
+          Domande rimaste: <strong id="questions-left" class="text-amber-300">25</strong> / 25
+        </div>
+      </div>
+
+      <!-- Griglia Tabellone 5x5 (con scroll orizzontale fluido su schermi molto stretti) -->
+      <div class="w-full overflow-x-auto pb-2">
+        <div id="jeopardy-board" class="min-w-[620px] grid grid-cols-5 gap-2 sm:gap-3">
+          <!-- Generato dinamicamente da JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 4. SCHERMATA DI FINE PARTITA (RIEPILOGO & CLASSIFICA)     -->
+    <!-- ========================================================= -->
+    <section id="screen-end" class="hidden flex-1 flex items-center justify-center py-4">
+      <div class="w-full max-w-2xl bg-slate-950/70 backdrop-blur-md border border-amber-400/35 rounded-3xl p-6 sm:p-8 shadow-2xl animate-pop-in text-center">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 shadow-lg shadow-amber-500/30 mb-4">
+          <svg class="w-9 h-9" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94A5.01 5.01 0 0011 15.9V19H7v2h10v-2h-4v-3.1a5.01 5.01 0 003.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/>
+          </svg>
+        </div>
+        <h2 class="font-tv text-3xl sm:text-4xl font-bold text-gold tracking-wider">Partita Terminata!</h2>
+        <p id="end-winner-text" class="text-sm sm:text-base text-blue-100 mt-1 mb-6"></p>
+
+        <!-- Classifica Finale -->
+        <div id="final-leaderboard" class="space-y-3 text-left mb-8"></div>
+
+        <!-- Pulsanti Azione -->
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+          <button
+            onclick="returnToSetup()"
+            class="px-6 py-3.5 rounded-2xl font-tv text-xl font-bold uppercase tracking-wider text-slate-950 bg-gradient-to-r from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 shadow-lg shadow-amber-500/20 transition cursor-pointer"
+          >
+            Nuova Partita
+          </button>
+          <button
+            onclick="replaySameSettings()"
+            class="px-6 py-3.5 rounded-2xl font-semibold text-sm text-amber-300 bg-blue-900/60 hover:bg-blue-800/80 border border-amber-400/40 transition cursor-pointer"
+          >
+            Rigiochiamo con le stesse impostazioni
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODALE DOMANDA A TUTTO SCHERMO (STILE TV SHOW)            -->
+  <!-- ========================================================= -->
+  <div id="question-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#020822]/95 backdrop-blur-md">
+    <div class="w-full max-w-4xl bg-gradient-to-b from-[#0b236b] to-[#061442] border-2 border-amber-400/50 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh] animate-pop-in">
+
+      <!-- Header Modale -->
+      <div class="flex items-center justify-between gap-3 px-5 sm:px-8 py-4 bg-slate-950/40 border-b border-amber-400/25">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <span id="modal-category" class="font-tv text-sm sm:text-lg uppercase tracking-wider text-amber-300">CATEGORIA</span>
+          <span class="text-blue-400/50">•</span>
+          <span id="modal-value" class="font-tv text-lg sm:text-2xl font-bold text-white">€200</span>
+        </div>
+        <div id="modal-player-badge" class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-amber-400/20 text-amber-200 border border-amber-400/40 truncate max-w-[160px] sm:max-w-xs">
+          Turno: Giocatore 1
+        </div>
+      </div>
+
+      <!-- Barra del Timer (visibile solo se timer attivo) -->
+      <div id="modal-timer-section" class="px-5 sm:px-8 pt-4">
+        <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-1.5">
+          <span class="text-blue-200 uppercase tracking-wider text-[11px]">Tempo rimasto</span>
+          <span id="modal-timer-text" class="font-tv text-xl text-amber-300">20s</span>
+        </div>
+        <div class="w-full h-3 rounded-full bg-slate-950/80 overflow-hidden border border-blue-800/80">
+          <div id="modal-timer-bar" class="h-full bg-gradient-to-r from-amber-300 to-amber-500 transition-all duration-100 ease-linear" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- Corpo Modale: Domanda + Opzioni -->
+      <div class="flex-1 overflow-y-auto px-5 sm:px-8 py-5 sm:py-7 flex flex-col justify-between gap-6">
+        <div class="text-center py-2 sm:py-4">
+          <p id="modal-question" class="font-tv text-2xl sm:text-3xl md:text-4xl font-bold text-white leading-snug tracking-wide drop-shadow-md">
+            Testo della domanda...
+          </p>
+        </div>
+
+        <!-- 4 Opzioni di risposta -->
+        <div id="modal-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+          <!-- Generate da JS -->
+        </div>
+
+        <!-- Feedback Post-Risposta -->
+        <div id="modal-feedback" class="hidden rounded-2xl p-4 sm:p-5 border text-center animate-pop-in">
+          <p id="feedback-title" class="font-tv text-2xl font-bold uppercase tracking-wider mb-1"></p>
+          <p id="feedback-detail" class="text-sm text-white/90"></p>
+          <button
+            id="btn-close-modal"
+            onclick="closeQuestionModal()"
+            class="mt-4 px-8 py-3 rounded-xl font-tv text-lg font-bold uppercase tracking-wider text-slate-950 bg-amber-400 hover:bg-amber-300 transition cursor-pointer shadow-lg"
+          >
+            Continua
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODALE DI CONFERMA PERSONALIZZATA (NO alert/confirm)      -->
+  <!-- ========================================================= -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-slate-900 border border-amber-400/35 rounded-2xl p-6 shadow-2xl text-center animate-pop-in">
+      <h3 class="font-tv text-2xl text-gold mb-2">Tornare alla configurazione?</h3>
+      <p class="text-sm text-blue-200/80 mb-6">I progressi e i punteggi della partita in corso verranno azzerati.</p>
+      <div class="flex gap-3 justify-center">
+        <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white transition cursor-pointer">
+          Annulla
+        </button>
+        <button onclick="confirmReturnHomeExecute()" class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition cursor-pointer">
+          Sì, esci
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // STATO GLOBALE DEL GIOCO
+    // =========================================================================
+    const VALUES = [200, 400, 600, 800, 1000];
+
+    const state = {
+      playerCount: 1,
+      playerNames: ['Giocatore 1', 'Giocatore 2', 'Giocatore 3', 'Giocatore 4'],
+      timerEnabled: true,
+      timerDuration: 20,
+      theme: '',
+      usingAI: false,
+      players: [], // { name, score, correct, wrong, timeout }
+      currentPlayerIndex: 0,
+      categories: [], // array di 5 oggetti { name, questions: [ { value, question, options, correctIndex, explanation, used } ] }
+      activeQuestion: null, // { catIdx, qIdx }
+      timerInterval: null,
+      timeLeft: 0,
+      answeredCurrent: false,
+      questionsRemaining: 25
+    };
+
+    // =========================================================================
+    // TABELLONE DI FALLBACK (Cultura Generale in Italiano - sempre pronto)
+    // =========================================================================
+    const FALLBACK_BOARD = [
+      {
+        name: "STORIA",
+        questions: [
+          {
+            value: 200,
+            question: "In che anno è avvenuta la caduta del Muro di Berlino?",
+            options: ["1987", "1989", "1991", "1985"],
+            correctIndex: 1,
+            explanation: "Il Muro di Berlino cadde il 9 novembre 1989, segnando la fine simbolica della Guerra Fredda."
+          },
+          {
+            value: 400,
+            question: "Chi fu il primo imperatore di Roma?",
+            options: ["Giulio Cesare", "Nerone", "Augusto", "Traiano"],
+            correctIndex: 2,
+            explanation: "Ottaviano Augusto divenne il primo imperatore romano nel 27 a.C."
+          },
+          {
+            value: 600,
+            question: "Quale civiltà antica costruì la città di Machu Picchu?",
+            options: ["Maya", "Aztechi", "Inca", "Olmec"],
+            correctIndex: 2,
+            explanation: "Machu Picchu fu costruita dagli Inca nel XV secolo sulle Ande peruviane."
+          },
+          {
+            value: 800,
+            question: "In quale anno fu firmata la Magna Carta in Inghilterra?",
+            options: ["1215", "1348", "1066", "1492"],
+            correctIndex: 0,
+            explanation: "Re Giovanni d'Inghilterra firmò la Magna Carta nel 1215 a Runnymede."
+          },
+          {
+            value: 1000,
+            question: "Quale trattato pose fine alla Prima Guerra Mondiale tra la Germania e le potenze alleate?",
+            options: ["Trattato di Tordesillas", "Trattato di Versailles", "Pace di Vestfalia", "Congresso di Vienna"],
+            correctIndex: 1,
+            explanation: "Il Trattato di Versailles fu firmato nel giugno 1919."
+          }
+        ]
+      },
+      {
+        name: "GEOGRAFIA",
+        questions: [
+          {
+            value: 200,
+            question: "Qual è la capitale del Canada?",
+            options: ["Toronto", "Vancouver", "Ottawa", "Montreal"],
+            correctIndex: 2,
+            explanation: "Anche se Toronto è la città più grande, la capitale del Canada è Ottawa."
+          },
+          {
+            value: 400,
+            question: "Quale fiume attraversa la città di Parigi?",
+            options: ["Loira", "Rodano", "Senna", "Tamigi"],
+            correctIndex: 2,
+            explanation: "La Senna scorre attraverso il cuore di Parigi prima di sfociare nella Manica."
+          },
+          {
+            value: 600,
+            question: "Qual è lo stato più piccolo al mondo per superficie?",
+            options: ["Principato di Monaco", "Città del Vaticano", "San Marino", "Liechtenstein"],
+            correctIndex: 1,
+            explanation: "La Città del Vaticano ha una superficie di circa 0,44 km²."
+          },
+          {
+            value: 800,
+            question: "Quale deserto è il più esteso del mondo (escludendo i deserti polari)?",
+            options: ["Gobi", "Kalahari", "Sahara", "Arabia"],
+            correctIndex: 2,
+            explanation: "Il Sahara copre circa 9 milioni di km² nell'Africa settentrionale."
+          },
+          {
+            value: 1000,
+            question: "Quale stretto separa l'Europa dall'Africa tra Spagna e Marocco?",
+            options: ["Stretto di Messina", "Stretto di Gibilterra", "Stretto del Bosforo", "Stretto di Hormuz"],
+            correctIndex: 1,
+            explanation: "Lo Stretto di Gibilterra collega il Mar Mediterraneo all'Oceano Atlantico."
+          }
+        ]
+      },
+      {
+        name: "SCIENZA",
+        questions: [
+          {
+            value: 200,
+            question: "Qual è il simbolo chimico dell'oro?",
+            options: ["Ag", "Au", "Fe", "Or"],
+            correctIndex: 1,
+            explanation: "Il simbolo Au deriva dal termine latino 'aurum'."
+          },
+          {
+            value: 400,
+            question: "Quale pianeta del Sistema Solare è noto come il 'Pianeta Rosso'?",
+            options: ["Venere", "Giove", "Marte", "Mercurio"],
+            correctIndex: 2,
+            explanation: "Marte appare rosso a causa dell'ossido di ferro presente sulla sua superficie."
+          },
+          {
+            value: 600,
+            question: "Quante ossa compongono approssimativamente lo scheletro di un adulto?",
+            options: ["156", "206", "256", "306"],
+            correctIndex: 1,
+            explanation: "Un essere umano adulto ha normalmente 206 ossa."
+          },
+          {
+            value: 800,
+            question: "Quale scienziato ha formulato la teoria della relatività?",
+            options: ["Isaac Newton", "Galileo Galilei", "Albert Einstein", "Niels Bohr"],
+            correctIndex: 2,
+            explanation: "Albert Einstein pubblicò la relatività ristretta nel 1905 e quella generale nel 1915."
+          },
+          {
+            value: 1000,
+            question: "Qual è la velocità approssimativa della luce nel vuoto?",
+            options: ["150.000 km/s", "300.000 km/s", "450.000 km/s", "1.000.000 km/s"],
+            correctIndex: 1,
+            explanation: "La luce viaggia nel vuoto a esattamente 299.792.458 metri al secondo."
+          }
+        ]
+      },
+      {
+        name: "CINEMA & ARTE",
+        questions: [
+          {
+            value: 200,
+            question: "Chi ha dipinto la celebre 'Gioconda'?",
+            options: ["Michelangelo", "Raffaello", "Leonardo da Vinci", "Caravaggio"],
+            correctIndex: 2,
+            explanation: "Leonardo da Vinci dipinse la Gioconda all'inizio del XVI secolo."
+          },
+          {
+            value: 400,
+            question: "Quale film ha vinto il record di 11 Oscar nel 1998?",
+            options: ["Forrest Gump", "Titanic", "Il Padrino", "Il Gladiatore"],
+            correctIndex: 1,
+            explanation: "Titanic di James Cameron conquistò 11 premi Oscar, eguagliando il record di Ben-Hur."
+          },
+          {
+            value: 600,
+            question: "Chi è il regista italiano di 'La vita è bella'?",
+            options: ["Federico Fellini", "Roberto Benigni", "Paolo Sorrentino", "Giuseppe Tornatore"],
+            correctIndex: 1,
+            explanation: "Roberto Benigni diresse e interpretò il film, vincendo l'Oscar nel 1999."
+          },
+          {
+            value: 800,
+            question: "In quale museo di Parigi è conservata la 'Venere di Milo'?",
+            options: ["Museo d'Orsay", "Centre Pompidou", "Museo del Louvre", "Museo Rodin"],
+            correctIndex: 2,
+            explanation: "La celebre statua greca è esposta permanentemente al Museo del Louvre."
+          },
+          {
+            value: 1000,
+            question: "Quale pittore olandese è celebre per 'La notte stellata'?",
+            options: ["Rembrandt", "Vermeer", "Vincent van Gogh", "Piet Mondrian"],
+            correctIndex: 2,
+            explanation: "Van Gogh dipinse 'La notte stellata' nel 1889 a Saint-Rémy-de-Provence."
+          }
+        ]
+      },
+      {
+        name: "SPORT & CULTURA",
+        questions: [
+          {
+            value: 200,
+            question: "Quanti giocatori per squadra scendono in campo in una partita di pallavolo?",
+            options: ["5", "6", "7", "8"],
+            correctIndex: 1,
+            explanation: "Ogni squadra di pallavolo schiera 6 giocatori in campo contemporaneamente."
+          },
+          {
+            value: 400,
+            question: "Quale nazionale ha vinto i Mondiali di calcio nel 2006 in Germania?",
+            options: ["Francia", "Brasile", "Italia", "Germania"],
+            correctIndex: 2,
+            explanation: "L'Italia batté la Francia ai rigori nella finale di Berlino il 9 luglio 2006."
+          },
+          {
+            value: 600,
+            question: "In quale città si svolsero le prime Olimpiadi dell'era moderna nel 1896?",
+            options: ["Parigi", "Londra", "Atene", "Roma"],
+            correctIndex: 2,
+            explanation: "I primi Giochi olimpici moderni furono celebrati ad Atene in Grecia."
+          },
+          {
+            value: 800,
+            question: "Chi è l'autore del romanzo 'I Promessi Sposi'?",
+            options: ["Dante Alighieri", "Alessandro Manzoni", "Giovanni Verga", "Ugo Foscolo"],
+            correctIndex: 1,
+            explanation: "Alessandro Manzoni pubblicò la celebre edizione definitiva nel 1840."
+          },
+          {
+            value: 1000,
+            question: "Qual è lo strumento musicale tipico di un quartet d'archi oltre a violoncello e due violini?",
+            options: ["Contrabbasso", "Viola", "Arpa", "Clavicembalo"],
+            correctIndex: 1,
+            explanation: "Il quartetto d'archi classico è formato da due violini, una viola e un violoncello."
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // INIZIALIZZAZIONE SETUP
+    // =========================================================================
+    function initSetupUI() {
+      renderPlayerInputs();
+      updateTimerToggleUI();
+      selectTimerDuration(state.timerDuration);
+    }
+
+    function setPlayerCount(count) {
+      state.playerCount = count;
+      [1, 2, 3, 4].forEach(n => {
+        const btn = document.getElementById(n === 1 ? 'btn-mode-solo' : `btn-mode-${n}`);
+        if (n === count) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-amber-400 text-slate-950';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-blue-200 hover:text-white';
+        }
+      });
+      renderPlayerInputs();
+    }
+
+    function renderPlayerInputs() {
+      const container = document.getElementById('players-inputs');
+      container.innerHTML = '';
+      for (let i = 0; i < state.playerCount; i++) {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 18;
+        input.value = state.playerNames[i] || `Giocatore ${i + 1}`;
+        input.placeholder = `Nome Giocatore ${i + 1}`;
+        input.className = 'w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-blue-700/70 focus:border-amber-400 outline-none text-sm text-white placeholder-blue-300/40 transition';
+        input.oninput = (e) => {
+          state.playerNames[i] = e.target.value;
+        };
+        container.appendChild(input);
+      }
+    }
+
+    function toggleTimerSetting() {
+      state.timerEnabled = !state.timerEnabled;
+      updateTimerToggleUI();
+    }
+
+    function updateTimerToggleUI() {
+      const toggle = document.getElementById('toggle-timer');
+      const knob = document.getElementById('toggle-timer-knob');
+      const durationContainer = document.getElementById('timer-duration-container');
+      toggle.setAttribute('aria-checked', String(state.timerEnabled));
+
+      if (state.timerEnabled) {
+        toggle.classList.remove('bg-slate-700');
+        toggle.classList.add('bg-amber-400');
+        knob.classList.remove('translate-x-0.5');
+        knob.classList.add('translate-x-6');
+        durationContainer.classList.remove('opacity-40', 'pointer-events-none');
+      } else {
+        toggle.classList.remove('bg-amber-400');
+        toggle.classList.add('bg-slate-700');
+        knob.classList.remove('translate-x-6');
+        knob.classList.add('translate-x-0.5');
+        durationContainer.classList.add('opacity-40', 'pointer-events-none');
+      }
+    }
+
+    function selectTimerDuration(sec) {
+      state.timerDuration = sec;
+      document.getElementById('timer-duration-label').textContent = `${sec} secondi`;
+      document.querySelectorAll('.timer-btn').forEach(btn => {
+        const val = Number(btn.getAttribute('data-sec'));
+        if (val === sec) {
+          btn.className = 'timer-btn py-2 rounded-xl text-xs font-bold border border-amber-400 bg-amber-400 text-slate-950 transition cursor-pointer';
+        } else {
+          btn.className = 'timer-btn py-2 rounded-xl text-xs font-bold border border-blue-700/70 bg-slate-950/70 text-blue-100 hover:border-amber-400 transition cursor-pointer';
+        }
+      });
+    }
+
+    // =========================================================================
+    // NAVIGAZIONE SCHERMATE
+    // =========================================================================
+    function showScreen(screenId) {
+      ['screen-setup', 'screen-loading', 'screen-board', 'screen-end'].forEach(id => {
+        const el = document.getElementById(id);
+        if (id === screenId) {
+          el.classList.remove('hidden');
+          if (id === 'screen-board' || id === 'screen-loading') {
+            el.classList.add('flex');
+          }
+        } else {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }
+      });
+
+      const headerActions = document.getElementById('header-game-actions');
+      if (screenId === 'screen-board') {
+        headerActions.classList.remove('hidden');
+        headerActions.classList.add('flex');
+      } else {
+        headerActions.classList.add('hidden');
+        headerActions.classList.remove('flex');
+      }
+    }
+
+    // =========================================================================
+    // GENERAZIONE TABELLONE VIA GEMINI API (CON FALLBACK)
+    // =========================================================================
+    async function fetchBoardFromGemini(themeText) {
+      const apiKey = ""; // Fornito automaticamente dall'ambiente runtime
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const topicInstruction = themeText
+        ? `sul tema specifico "${themeText}" (con 5 sottocategorie variegate e interessanti legate a questo tema)`
+        : `di cultura generale italiana e internazionale (es. Storia, Geografia, Scienza, Cinema/Arte, Sport/Cultura)`;
+
+      const prompt = `Genera un tabellone per un gioco a quiz in stile Jeopardy! 5x5 completamente in italiano ${topicInstruction}.
+Devi restituire 5 categorie distinte.
+Ogni categoria deve avere esattamente 5 domande con difficoltà crescente corrispondenti ai valori: 200, 400, 600, 800, 1000.
+Ogni domanda deve avere:
+- value (numero: 200, 400, 600, 800 o 1000)
+- question (testo chiaro e conciso della domanda)
+- options (array di esattamente 4 possibili risposte brevi)
+- correctIndex (numero intero da 0 a 3 che indica l'indice della risposta corretta dentro options)
+- explanation (breve spiegazione di una frase della risposta corretta)`;
+
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              categories: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    name: { type: "STRING" },
+                    questions: {
+                      type: "ARRAY",
+                      items: {
+                        type: "OBJECT",
+                        properties: {
+                          value: { type: "INTEGER" },
+                          question: { type: "STRING" },
+                          options: {
+                            type: "ARRAY",
+                            items: { type: "STRING" }
+                          },
+                          correctIndex: { type: "INTEGER" },
+                          explanation: { type: "STRING" }
+                        },
+                        required: ["value", "question", "options", "correctIndex", "explanation"]
+                      }
+                    }
+                  },
+                  required: ["name", "questions"]
+                }
+              }
+            },
+            required: ["categories"]
+          }
+        }
+      };
+
+      // Tentativo con timeout di sicurezza
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 14000);
+
+      try {
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const result = await response.json();
+        const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!jsonText) throw new Error('Risposta vuota');
+
+        const parsed = JSON.parse(jsonText);
+        if (!parsed.categories || parsed.categories.length !== 5) {
+          throw new Error('Formato categorie non valido');
+        }
+
+        // Validazione struttura domande
+        const validCategories = parsed.categories.map(cat => ({
+          name: String(cat.name || 'CATEGORIA').toUpperCase(),
+          questions: cat.questions.slice(0, 5).map((q, idx) => ({
+            value: VALUES[idx] || q.value,
+            question: q.question,
+            options: q.options.slice(0, 4),
+            correctIndex: Math.min(3, Math.max(0, Number(q.correctIndex) || 0)),
+            explanation: q.explanation || '',
+            used: false
+          }))
+        }));
+
+        if (validCategories.some(c => c.questions.length < 5 || c.questions.some(q => q.options.length < 4))) {
+          throw new Error('Domande incomplete');
+        }
+
+        return validCategories;
+      } catch (err) {
+        clearTimeout(timeoutId);
+        throw err;
+      }
+    }
+
+    function getFallbackBoardCopy() {
+      return FALLBACK_BOARD.map(cat => ({
+        name: cat.name,
+        questions: cat.questions.map(q => ({
+          ...q,
+          options: [...q.options],
+          used: false
+        }))
+      }));
+    }
+
+    // =========================================================================
+    // AVVIO PARTITA
+    // =========================================================================
+    async function startGame() {
+      state.theme = document.getElementById('input-theme').value.trim();
+
+      // Inizializza i giocatori
+      state.players = [];
+      for (let i = 0; i < state.playerCount; i++) {
+        const cleanName = (state.playerNames[i] || '').trim() || `Giocatore ${i + 1}`;
+        state.players.push({
+          name: cleanName,
+          score: 0,
+          correct: 0,
+          wrong: 0,
+          timeout: 0
+        });
+      }
+      state.currentPlayerIndex = 0;
+      state.questionsRemaining = 25;
+
+      // Mostra schermo di caricamento
+      document.getElementById('loading-subtitle').textContent = state.theme
+        ? `Generazione del tabellone sul tema "${state.theme}" in corso...`
+        : `Generazione del tabellone di Cultura Generale in corso...`;
+      showScreen('screen-loading');
+
+      // Prova con Gemini API, altrimenti usa subito il tabellone di fallback
+      try {
+        state.categories = await fetchBoardFromGemini(state.theme);
+        state.usingAI = true;
+      } catch (_) {
+        state.categories = getFallbackBoardCopy();
+        state.usingAI = false;
+      }
+
+      // Aggiorna badge tema
+      const badge = document.getElementById('board-theme-badge');
+      if (state.usingAI) {
+        badge.textContent = `Tema: ${state.theme || 'Cultura Generale'} (Gemini AI)`;
+      } else {
+        badge.textContent = `Tema: Cultura Generale (Mazzo Locale)`;
+      }
+
+      renderScoreboard();
+      renderBoard();
+      showScreen('screen-board');
+    }
+
+    function replaySameSettings() {
+      startGame();
+    }
+
+    // =========================================================================
+    // RENDER SCOREBOARD E TABELLONE 5x5
+    // =========================================================================
+    function renderScoreboard() {
+      const container = document.getElementById('scoreboard');
+      container.innerHTML = '';
+
+      // Adatta colonne al numero di giocatori
+      if (state.playerCount === 1) {
+        container.className = 'grid grid-cols-1 max-w-sm mx-auto w-full gap-2.5';
+      } else if (state.playerCount === 2) {
+        container.className = 'grid grid-cols-2 gap-2.5 sm:gap-3';
+      } else {
+        container.className = 'grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3';
+      }
+
+      state.players.forEach((p, idx) => {
+        const isActive = idx === state.currentPlayerIndex;
+        const card = document.createElement('div');
+        card.className = `rounded-2xl px-4 py-3 border transition-all duration-200 flex items-center justify-between gap-2 ${
+          isActive
+            ? 'bg-gradient-to-r from-amber-400/20 to-blue-900/70 border-amber-400 shadow-lg shadow-amber-400/15'
+            : 'bg-slate-950/55 border-blue-800/60 opacity-85'
+        }`;
+
+        const scoreColor = p.score < 0 ? 'text-rose-400' : 'text-gold';
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              ${isActive ? '<span class="w-2 h-2 rounded-full bg-amber-400 shrink-0 animate-pulse"></span>' : ''}
+              <p class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(p.name)}</p>
+            </div>
+            <p class="text-[11px] text-blue-200/70 mt-0.5">${p.correct} ✓ · ${p.wrong + p.timeout} ✗</p>
+          </div>
+          <div class="font-tv text-xl sm:text-2xl font-bold ${scoreColor} shrink-0">
+            ${p.score >= 0 ? p.score : p.score}
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      document.getElementById('questions-left').textContent = state.questionsRemaining;
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('jeopardy-board');
+      board.innerHTML = '';
+
+      // Riga 0: Intestazioni Categorie
+      state.categories.forEach(cat => {
+        const header = document.createElement('div');
+        header.className = 'category-header rounded-xl px-2 py-3 sm:py-4 flex items-center justify-center text-center min-h-[64px] sm:min-h-[78px]';
+        header.innerHTML = `<span class="font-tv text-xs sm:text-sm md:text-base font-bold uppercase text-white leading-tight tracking-wider">${escapeHtml(cat.name)}</span>`;
+        board.appendChild(header);
+      });
+
+      // Righe 1..5: Caselle Punteggio (200..1000)
+      for (let qIdx = 0; qIdx < 5; qIdx++) {
+        for (let catIdx = 0; catIdx < 5; catIdx++) {
+          const q = state.categories[catIdx].questions[qIdx];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+
+          if (q.used) {
+            btn.disabled = true;
+            btn.className = 'jeopardy-cell-used rounded-xl h-16 sm:h-20 md:h-24 flex items-center justify-center';
+            btn.innerHTML = '';
+          } else {
+            btn.className = 'jeopardy-cell rounded-xl h-16 sm:h-20 md:h-24 flex items-center justify-center cursor-pointer';
+            btn.innerHTML = `<span class="font-tv text-2xl sm:text-3xl md:text-4xl font-bold text-gold">${q.value}</span>`;
+            btn.onclick = () => openQuestion(catIdx, qIdx);
+          }
+
+          board.appendChild(btn);
+        }
+      }
+    }
+
+    // =========================================================================
+    // LOGICA DOMANDA E TIMER
+    // =========================================================================
+    function openQuestion(catIdx, qIdx) {
+      const cat = state.categories[catIdx];
+      const q = cat.questions[qIdx];
+      if (q.used) return;
+
+      state.activeQuestion = { catIdx, qIdx };
+      state.answeredCurrent = false;
+
+      // Popola modale
+      document.getElementById('modal-category').textContent = cat.name;
+      document.getElementById('modal-value').textContent = `${q.value} punti`;
+      document.getElementById('modal-player-badge').textContent = `Turno: ${state.players[state.currentPlayerIndex].name}`;
+      document.getElementById('modal-question').textContent = q.question;
+
+      // Reset feedback
+      const feedback = document.getElementById('modal-feedback');
+      feedback.classList.add('hidden');
+
+      // Render opzioni A, B, C, D
+      const optionsContainer = document.getElementById('modal-options');
+      optionsContainer.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = `opt-btn-${idx}`;
+        btn.className = 'w-full text-left p-4 rounded-2xl bg-slate-950/60 hover:bg-blue-800/80 border-2 border-blue-700/70 hover:border-amber-400 transition flex items-center gap-3.5 cursor-pointer group';
+        btn.innerHTML = `
+          <span class="w-9 h-9 rounded-xl bg-amber-400/20 group-hover:bg-amber-400 text-amber-300 group-hover:text-slate-950 font-tv text-lg font-bold flex items-center justify-center shrink-0 transition">
+            ${letters[idx]}
+          </span>
+          <span class="text-sm sm:text-base font-semibold text-white leading-snug">${escapeHtml(optText)}</span>
+        `;
+        btn.onclick = () => selectAnswer(idx);
+        optionsContainer.appendChild(btn);
+      });
+
+      // Gestione timer
+      const timerSection = document.getElementById('modal-timer-section');
+      clearInterval(state.timerInterval);
+
+      if (state.timerEnabled) {
+        timerSection.classList.remove('hidden');
+        state.timeLeft = state.timerDuration;
+        updateTimerVisual();
+        const tickMs = 100;
+        const step = tickMs / 1000;
+
+        state.timerInterval = setInterval(() => {
+          if (state.answeredCurrent) {
+            clearInterval(state.timerInterval);
+            return;
+          }
+          state.timeLeft = Math.max(0, state.timeLeft - step);
+          updateTimerVisual();
+
+          if (state.timeLeft <= 0) {
+            clearInterval(state.timerInterval);
+            handleTimeout();
+          }
+        }, tickMs);
+      } else {
+        timerSection.classList.add('hidden');
+      }
+
+      document.getElementById('question-modal').classList.remove('hidden');
+    }
+
+    function updateTimerVisual() {
+      const textEl = document.getElementById('modal-timer-text');
+      const barEl = document.getElementById('modal-timer-bar');
+      const secRounded = Math.ceil(state.timeLeft);
+      const pct = Math.max(0, (state.timeLeft / state.timerDuration) * 100);
+
+      textEl.textContent = `${secRounded}s`;
+      barEl.style.width = `${pct}%`;
+
+      if (state.timeLeft <= 5) {
+        textEl.classList.remove('text-amber-300');
+        textEl.classList.add('text-rose-400', 'timer-urgent');
+        barEl.className = 'h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-100 ease-linear';
+      } else {
+        textEl.classList.add('text-amber-300');
+        textEl.classList.remove('text-rose-400', 'timer-urgent');
+        barEl.className = 'h-full bg-gradient-to-r from-amber-300 to-amber-500 transition-all duration-100 ease-linear';
+      }
+    }
+
+    function selectAnswer(selectedIndex) {
+      if (state.answeredCurrent) return;
+      state.answeredCurrent = true;
+      clearInterval(state.timerInterval);
+
+      const { catIdx, qIdx } = state.activeQuestion;
+      const q = state.categories[catIdx].questions[qIdx];
+      const player = state.players[state.currentPlayerIndex];
+      const isCorrect = selectedIndex === q.correctIndex;
+
+      // Segna casella come usata
+      q.used = true;
+      state.questionsRemaining--;
+
+      // Aggiorna punteggio e statistiche
+      if (isCorrect) {
+        player.score += q.value;
+        player.correct++;
+      } else {
+        player.score -= q.value;
+        player.wrong++;
+      }
+
+      highlightOptionsAndShowFeedback(q, selectedIndex, isCorrect ? 'correct' : 'wrong');
+    }
+
+    function handleTimeout() {
+      if (state.answeredCurrent) return;
+      state.answeredCurrent = true;
+
+      const { catIdx, qIdx } = state.activeQuestion;
+      const q = state.categories[catIdx].questions[qIdx];
+      const player = state.players[state.currentPlayerIndex];
+
+      q.used = true;
+      state.questionsRemaining--;
+      player.score -= q.value;
+      player.timeout++;
+
+      highlightOptionsAndShowFeedback(q, -1, 'timeout');
+    }
+
+    function highlightOptionsAndShowFeedback(q, selectedIndex, outcome) {
+      // Disabilita e colora le opzioni
+      q.options.forEach((_, idx) => {
+        const btn = document.getElementById(`opt-btn-${idx}`);
+        btn.disabled = true;
+        btn.classList.remove('hover:bg-blue-800/80', 'hover:border-amber-400', 'cursor-pointer');
+        btn.classList.add('cursor-default');
+
+        if (idx === q.correctIndex) {
+          btn.className = 'w-full text-left p-4 rounded-2xl bg-emerald-600/35 border-2 border-emerald-400 flex items-center gap-3.5 cursor-default';
+        } else if (idx === selectedIndex && outcome === 'wrong') {
+          btn.className = 'w-full text-left p-4 rounded-2xl bg-rose-600/35 border-2 border-rose-400 flex items-center gap-3.5 cursor-default';
+        } else {
+          btn.classList.add('opacity-45');
+        }
+      });
+
+      // Mostra box feedback
+      const feedback = document.getElementById('modal-feedback');
+      const title = document.getElementById('feedback-title');
+      const detail = document.getElementById('feedback-detail');
+      feedback.classList.remove('hidden');
+
+      if (outcome === 'correct') {
+        feedback.className = 'rounded-2xl p-4 sm:p-5 border border-emerald-400/50 bg-emerald-950/60 text-center animate-pop-in';
+        title.textContent = `Esatto! +${q.value} punti`;
+        title.className = 'font-tv text-2xl font-bold uppercase tracking-wider mb-1 text-emerald-300';
+      } else if (outcome === 'wrong') {
+        feedback.className = 'rounded-2xl p-4 sm:p-5 border border-rose-400/50 bg-rose-950/60 text-center animate-pop-in';
+        title.textContent = `Risposta errata! -${q.value} punti`;
+        title.className = 'font-tv text-2xl font-bold uppercase tracking-wider mb-1 text-rose-300';
+      } else {
+        feedback.className = 'rounded-2xl p-4 sm:p-5 border border-rose-400/50 bg-rose-950/60 text-center animate-pop-in';
+        title.textContent = `Tempo scaduto! -${q.value} punti`;
+        title.className = 'font-tv text-2xl font-bold uppercase tracking-wider mb-1 text-rose-300';
+      }
+
+      const correctText = q.options[q.correctIndex];
+      detail.innerHTML = `<span class="font-semibold text-white">Risposta corretta:</span> ${escapeHtml(correctText)}${q.explanation ? `<br><span class="text-blue-100/80 text-xs sm:text-sm mt-1 inline-block">${escapeHtml(q.explanation)}</span>` : ''}`;
+    }
+
+    function closeQuestionModal() {
+      clearInterval(state.timerInterval);
+      document.getElementById('question-modal').classList.add('hidden');
+
+      // Passa al turno successivo in multiplayer
+      if (state.playerCount > 1) {
+        state.currentPlayerIndex = (state.currentPlayerIndex + 1) % state.playerCount;
+      }
+
+      renderScoreboard();
+      renderBoard();
+
+      // Se tutte le 25 domande sono finite, mostra la classifica finale
+      if (state.questionsRemaining <= 0) {
+        endGameNow();
+      }
+    }
+
+    // =========================================================================
+    // FINE PARTITA & CLASSIFICA
+    // =========================================================================
+    function endGameNow() {
+      clearInterval(state.timerInterval);
+      document.getElementById('question-modal').classList.add('hidden');
+
+      // Ordina i giocatori per punteggio decrescente
+      const ranked = [...state.players].sort((a, b) => b.score - a.score);
+      const leaderboard = document.getElementById('final-leaderboard');
+      leaderboard.innerHTML = '';
+
+      const winnerText = document.getElementById('end-winner-text');
+      if (state.playerCount === 1) {
+        winnerText.innerHTML = `Punteggio finale: <strong class="text-amber-300">${ranked[0].score} punti</strong>`;
+      } else {
+        const isTie = ranked.length > 1 && ranked[0].score === ranked[1].score;
+        winnerText.innerHTML = isTie
+          ? `È un pareggio al primo posto con <strong class="text-amber-300">${ranked[0].score} punti</strong>!`
+          : `Vince <strong class="text-amber-300">${escapeHtml(ranked[0].name)}</strong> con <strong class="text-amber-300">${ranked[0].score} punti</strong>!`;
+      }
+
+      const medals = ['🥇', '🥈', '🥉', '4°'];
+      ranked.forEach((p, i) => {
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-4 p-4 rounded-2xl border ${
+          i === 0
+            ? 'bg-amber-400/15 border-amber-400/60'
+            : 'bg-blue-950/50 border-blue-800/60'
+        }`;
+        const scoreColor = p.score < 0 ? 'text-rose-400' : 'text-gold';
+        row.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="text-2xl shrink-0">${medals[i] || (i + 1) + '°'}</span>
+            <div class="min-w-0">
+              <p class="font-bold text-white text-base truncate">${escapeHtml(p.name)}</p>
+              <p class="text-xs text-blue-200/75">
+                Corrette: <strong class="text-emerald-300">${p.correct}</strong> ·
+                Errate: <strong class="text-rose-300">${p.wrong}</strong>${p.timeout > 0 ? ` · Scadute: <strong class="text-amber-300">${p.timeout}</strong>` : ''}
+              </p>
+            </div>
+          </div>
+          <div class="font-tv text-2xl sm:text-3xl font-bold ${scoreColor} shrink-0">${p.score}</div>
+        `;
+        leaderboard.appendChild(row);
+      });
+
+      showScreen('screen-end');
+    }
+
+    // =========================================================================
+    // MODALE DI CONFERMA USCITA
+    // =========================================================================
+    function confirmReturnHome() {
+      const boardVisible = !document.getElementById('screen-board').classList.contains('hidden');
+      if (boardVisible) {
+        document.getElementById('confirm-modal').classList.remove('hidden');
+      } else {
+        returnToSetup();
+      }
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    function confirmReturnHomeExecute() {
+      closeConfirmModal();
+      returnToSetup();
+    }
+
+    function returnToSetup() {
+      clearInterval(state.timerInterval);
+      document.getElementById('question-modal').classList.add('hidden');
+      showScreen('screen-setup');
+    }
+
+    // =========================================================================
+    // UTILITY
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Avvio iniziale
+    window.addEventListener('DOMContentLoaded', initSetupUI);
+  </script>
+</body>
+</html>
